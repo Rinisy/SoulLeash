@@ -1,10 +1,8 @@
 package nc;
 
-import net.md_5.bungee.api.ChatMessageType;
-import net.md_5.bungee.api.chat.TextComponent;
-import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -29,25 +27,37 @@ public class leash implements Listener {
         // 只处理主手的交互（防止副手触发）
         if (!e.getHand().equals(EquipmentSlot.HAND)) return;
 
-        // s：交互发起者（主人）
+        // s：交互发起者（主玩家）
         Player s = e.getPlayer();
         // m：被交互者（目标玩家）
         Player m = (Player) e.getRightClicked();
 
-        // 权限检查：s 必须拥有使用权限，m 必须允许被拴住
-        if (!s.hasPermission("leashplayers.use")) return;
-        if (!m.hasPermission("leashplayers.leashable")) return;
-
-        UUID sUUID = s.getUniqueId(); // 主人的 UUID
+        UUID sUUID = s.getUniqueId(); // 主玩家的 UUID
         UUID mUUID = m.getUniqueId(); // 被拴者的 UUID
 
+        boolean holdingLead = s.getInventory().getItemInMainHand().getType() == Material.LEAD;
+        boolean holdingSword = isSword(s.getInventory().getItemInMainHand().getType());
+
         // ----------- 使用绳子进行绑定逻辑 -----------
-        if (s.getInventory().getItemInMainHand().getType() == Material.LEAD) {
+        if (holdingLead) {
+            // 权限检查：s 必须拥有使用权限，且 m 允许被拴住（或被 s 的绕过权限覆盖）
+            if (!s.hasPermission("leashplayers.use")) {
+                Lang.send(s, "leash.no-permission");
+                return;
+            }
+            if (sUUID.equals(mUUID)) {
+                Lang.send(s, "leash.self");
+                return;
+            }
+            if (!Helper.canBeLeashed(s, m)) {
+                Lang.send(s, "leash.not-leashable", "player", m.getName());
+                return;
+            }
             // 如果目标玩家已经被绑定，就不重复绑定
             if (isAlreadyBound(mUUID)) return;
-            // 若该主人还没有绑定列表，则创建一个
+            // 若该主玩家还没有绑定列表，则创建一个
             leashMap.putIfAbsent(sUUID, new ArrayList<>());
-            // 将目标玩家加入主人的绑定列表
+            // 将目标玩家加入主玩家的绑定列表
             leashMap.get(sUUID).add(mUUID);
             // 保存到配置文件（将 UUID 转为字符串）
             SoulLeash.leashDataConfig.set(
@@ -60,17 +70,17 @@ public class leash implements Listener {
             // 启动绑定状态下的效果任务
             startLeashTask(s, m);
             // 提示消息
-            s.sendMessage("§d你拴住了 " + ChatColor.AQUA + m.getName() + " §d现在她是你的了！");
+            Lang.send(s, "leash.bound", "player", m.getName());
         }
 
         // ----------- 使用剑解除绑定逻辑 -----------
-        if (isSword(s.getInventory().getItemInMainHand().getType())) {
+        if (holdingSword) {
             // 检查是否已经绑定
             if (leashMap.containsKey(sUUID) && leashMap.get(sUUID).contains(mUUID)) {
                 // 从绑定列表中移除该玩家
                 leashMap.get(sUUID).remove(mUUID);
 
-                // 如果该主人的绑定列表为空，则从 map 中移除，并删除配置项
+                // 如果该主玩家的绑定列表为空，则从 map 中移除，并删除配置项
                 if (leashMap.get(sUUID).isEmpty()) {
                     leashMap.remove(sUUID);
                     leashDataConfig.set(sUUID.toString(), null);
@@ -82,8 +92,7 @@ public class leash implements Listener {
                     );
                 }
                 Helper.removeLeash(m.getUniqueId());
-                Fence.removeFence(sUUID,mUUID);  // 从栅栏绑定缓存移除
-                leashDataConfig.set("fence_bounds." + mUUID.toString(), null);  // 配置文件中删除
+                Fence.releaseByMember(mUUID);  // 同步清掉栅栏绑定与数据文件记录
                 // 保存到文件
                 instance.saveLeashData();
 
@@ -91,11 +100,11 @@ public class leash implements Listener {
                 clearLeashTask(mUUID);
 
                 // 提示消息
-                s.sendMessage(ChatColor.RED + "你抛弃了 " + ChatColor.AQUA + m.getName() + ChatColor.RED + "，她现在只能流浪了");
+                Lang.send(s, "leash.released", "player", m.getName());
             }
         }
     }
-    // 启动一个任务让 M（仆从）始终跟随 S（主人）
+    // 启动一个任务让 M（仆从）始终跟随 S（主玩家）
     static void startLeashTask(Player s, Player m) {
         if (getFenceLeashManager().isPlayerOnFence(m)) {
             return; // 取消传送或传送逻辑
@@ -156,10 +165,8 @@ public class leash implements Listener {
                             if (stuckStartTime[0] == 0) {
                                 stuckStartTime[0] = System.currentTimeMillis(); // 开始计时
                             } else if (System.currentTimeMillis() - stuckStartTime[0] > 3000) {
-                                // 超过 3 秒，提醒主人仆从被卡住了
-                                String petName = m.getName();
-                                s.spigot().sendMessage(ChatMessageType.ACTION_BAR,
-                                        new TextComponent("§e你的小宠物 §d" + petName + " §e似乎被卡住了喵！"));
+                                // 超过 3 秒，提醒主玩家仆从被卡住了
+                                Lang.actionBar(s, "leash.stuck", "player", m.getName());
                                 Helper.removeLeash(m.getUniqueId());
                                 stuckStartTime[0] = 0; // 重置计时器
                             }
@@ -174,7 +181,7 @@ public class leash implements Listener {
                 if (distance > 48) {
                     m.teleport(sLoc); // 超远距离时直接传送
                     Helper.attachLeash(m, s);
-                } else if (distance > 7 && m.isOnGround()) {
+                } else if (distance > 7 && ((Entity) m).isOnGround()) {
                     m.setVelocity(m.getVelocity().setY(0.3)); // 如果在地面，拉起 M
                     pull = sLoc.toVector().subtract(mLoc.toVector()).normalize().multiply(0.3); // 拉力
                 } else if (distance > 6) {

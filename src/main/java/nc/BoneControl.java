@@ -3,7 +3,11 @@ package nc;
 import org.bukkit.*;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
+import io.papermc.paper.event.player.AsyncChatEvent;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.EquipmentSlot;
@@ -17,7 +21,10 @@ import static nc.SoulLeash.leashMap;
 
 public class BoneControl implements Listener {
 
-    private static final Pattern COLOR_PATTERN = Pattern.compile("(?i)(§[0-9A-FK-ORX]|&#[a-fA-F0-9]{6})");
+    /** 匹配 § 颜色/格式码（含 §x + 6 位十六进制写法）与 &#RRGGBB。 */
+    private static final Pattern COLOR_PATTERN = Pattern.compile(
+            "(?i)(\u00A7x(\u00A7[0-9A-F]){6}|\u00A7[0-9A-FK-ORX]|&#[0-9A-F]{6})");
+    private static final PlainTextComponentSerializer PLAIN_TEXT = PlainTextComponentSerializer.plainText();
     private static final Pattern PREFIX_SUFFIX_PATTERN = Pattern.compile("^(喵~|\\[.+?])|喵~$");
 
     private boolean isMasterOf(UUID master, UUID servant) {
@@ -66,33 +73,29 @@ public class BoneControl implements Listener {
                 }
             }
             inv.setHelmet(getCursedBone());
-            master.sendMessage("§e呜呜呜不能说话了qwq");
+            Lang.send(master, "bone.muted");
 
         } else if (hand.getType() == Material.SHEARS) {
             if (isWearingBone(servant)) {
                 servant.getInventory().setHelmet(null);
                 servant.getWorld().playSound(servant.getLocation(), Sound.ENTITY_SHEEP_SHEAR, 1, 1.2f);
-                master.sendMessage("§a可以乖乖说话了owo");
+                Lang.send(master, "bone.unmuted");
             }
         }
     }
 
-    @EventHandler
-    public void onChat(AsyncPlayerChatEvent event) {
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onChat(AsyncChatEvent event) {
         Player p = event.getPlayer();
         if (!isWearingBone(p)) return;
 
-        String msg = event.getMessage();
-        msg = ChatColor.stripColor(msg);
+        // 26.x 起聊天事件改用 Adventure 组件，这里取出纯文本重新生成内容
+        String msg = PLAIN_TEXT.serialize(event.message());
         msg = COLOR_PATTERN.matcher(msg).replaceAll("");
         msg = PREFIX_SUFFIX_PATTERN.matcher(msg).replaceAll("");
 
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < msg.length(); i++) {
-            sb.append("喵");
-        }
-
-        event.setMessage(sb.toString());
+        String syllable = Lang.raw("bone.censor-syllable");
+        event.message(Component.text(syllable.repeat(msg.length())));
     }
 
     @EventHandler
@@ -104,12 +107,10 @@ public class BoneControl implements Listener {
         if (msg.startsWith("/msg ") || msg.startsWith("/tell ") || msg.startsWith("/w ")) {
             String[] parts = msg.split(" ", 3);
             if (parts.length >= 3) {
-                String original = parts[2];
-                original = ChatColor.stripColor(original);
-                original = COLOR_PATTERN.matcher(original).replaceAll("");
+                String original = COLOR_PATTERN.matcher(parts[2]).replaceAll("");
                 original = PREFIX_SUFFIX_PATTERN.matcher(original).replaceAll("");
 
-                String censored = "喵".repeat(original.length());
+                String censored = Lang.raw("bone.censor-syllable").repeat(original.length());
                 event.setMessage(parts[0] + " " + parts[1] + " " + censored);
             }
         }

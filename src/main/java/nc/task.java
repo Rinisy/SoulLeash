@@ -27,12 +27,12 @@ public class task implements Listener {
         new BukkitRunnable() {
             @Override
             public void run() {
-                // 遍历所有主人 UUID
+                // 遍历所有主玩家 UUID
                 for (UUID masterUUID : leashMap.keySet()) {
-                    // 获取在线的主人玩家对象
+                    // 获取在线的主玩家玩家对象
                     Player master = Bukkit.getPlayer(masterUUID);
                     if (master != null && master.isOnline()) {
-                        // 获取该主人绑定的所有玩家
+                        // 获取该主玩家绑定的所有玩家
                         List<UUID> followers = leashMap.get(masterUUID);
                         if (followers != null) {
                             // 遍历每一个被绑定的玩家
@@ -64,78 +64,72 @@ public class task implements Listener {
         Player player = e.getPlayer(); // 获取玩家对象
         UUID playerUUID = player.getUniqueId(); // 获取玩家的唯一 ID
 
-        // 检查该玩家是否已经绑定到栅栏上
-        if (SoulLeash.getFenceLeashManager().isPlayerOnFence(player)) {
-            return; // 如果是，直接返回，避免执行其他绑定相关的逻辑
-        }
-
         // 延迟 1 秒后执行，确保玩家位置加载完成
         Bukkit.getScheduler().runTaskLater(instance, () -> {
-            // 如果玩家是 S 玩家（主人），恢复绑定任务
-            if (leashMap.containsKey(playerUUID)) {
-                List<UUID> mUUIDs = leashMap.get(playerUUID); // 获取与 S 绑定的所有 M（仆从） UUID
-                for (UUID mUUID : mUUIDs) {
-                    Player m = Bukkit.getPlayer(mUUID); // 获取每个 M 的玩家对象
-                    if (SoulLeash.getFenceLeashManager().isPlayerOnFence(m)) { // 新增判断：如果仆从被绑定在栅栏，跳过传送和绑定
+            if (!player.isOnline()) {
+                return;
+            }
+
+            // 情况一：玩家是主玩家，恢复所有从者的跟随
+            List<UUID> mUUIDs = leashMap.get(playerUUID);
+            if (mUUIDs != null) {
+                for (UUID mUUID : new ArrayList<>(mUUIDs)) {
+                    Player m = Bukkit.getPlayer(mUUID);
+                    if (m == null || !m.isOnline()) { // 从者不在线，等他上线时自己恢复
                         continue;
                     }
-                    if (m != null && m.isOnline()) { // 如果 M 在线
-                        // 恢复绑定任务，让 M 跟随 S
-                        startLeashTask(player, m);
-                        m.teleport(player.getLocation()); // 将 M 传送到 S 的位置
-                        Helper.attachLeash(m, player);
+                    if (SoulLeash.getFenceLeashManager().isPlayerOnFence(mUUID)) { // 拴在栅栏上的不动
+                        continue;
+                    }
+                    startLeashTask(player, m);
+                    Helper.attachLeash(m, player);
+                    // 只有跨世界或者离得太远才强行拉过来，避免每次进服都把人拽走
+                    if (!m.getWorld().equals(player.getWorld())
+                            || m.getLocation().distance(player.getLocation()) > 32) {
+                        m.teleport(player.getLocation());
                     }
                 }
             }
 
-            // 如果玩家是 M 玩家（仆从），尝试从 pendingTeleport 中恢复绑定
-            if (leashDataConfig.contains("pendingTeleport." + playerUUID)) {
-                String sUUIDString = leashDataConfig.getString("pendingTeleport." + playerUUID); // 获取 S 的 UUID 字符串
-                UUID sUUID = UUID.fromString(sUUIDString); // 转换为 UUID
-                Player s = Bukkit.getPlayer(sUUID); // 获取 S 的玩家对象
-
-                if (s != null && s.isOnline()) { // 如果 S 在线
-                    // 恢复绑定任务，让 M 跟随 S
-                    startLeashTask(s, player);
-                    player.teleport(s.getLocation()); // 将 M 传送到 S 的位置
-                }
-
-                // 清除 pendingTeleport 中的记录
-                leashDataConfig.set("pendingTeleport." + playerUUID, null);
+            // 情况二：玩家是被拴者，恢复跟随主玩家（栅栏绑定由 Fence 自己恢复）
+            if (SoulLeash.getFenceLeashManager().isPlayerOnFence(playerUUID)) {
+                return;
             }
-            instance.saveLeashData(); // 确保数据被保存
+            UUID sUUID = findOwner(playerUUID);
+            if (sUUID == null) {
+                return;
+            }
+            Player master = Bukkit.getPlayer(sUUID);
+            if (master != null && master.isOnline()) {
+                startLeashTask(master, player);
+                Helper.attachLeash(player, master);
+                if (!player.getWorld().equals(master.getWorld())
+                        || player.getLocation().distance(master.getLocation()) > 32) {
+                    player.teleport(master.getLocation());
+                }
+            }
         }, 20L); // 延迟 1 秒执行
+    }
+
+    /** 找到拴住该玩家的主玩家，找不到返回 null。 */
+    private static UUID findOwner(UUID member) {
+        for (Map.Entry<UUID, List<UUID>> entry : leashMap.entrySet()) {
+            if (entry.getValue().contains(member)) {
+                return entry.getKey();
+            }
+        }
+        return null;
     }
 
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent e) {
         UUID playerUUID = e.getPlayer().getUniqueId();
-
-        // 检查玩家是否是主人或仆从，避免重复处理
-        if (leashMap.containsKey(playerUUID)) {
-            // 主人退出，保存数据
-            return; // 退出不进行绑定解除
+        // 只清理运行时的任务与绳子实体，主从关系保留在 leash_data.yml 里，下次进服继续生效
+        BukkitRunnable task = leashTasks.remove(playerUUID);
+        if (task != null) {
+            task.cancel();
         }
-
-        // 如果是仆从退出，则在主人的绑定列表中移除
-        for (Map.Entry<UUID, List<UUID>> entry : leashMap.entrySet()) {
-            Helper.removeLeash(playerUUID);
-            if (entry.getValue().remove(playerUUID)) {
-                UUID sUUID = entry.getKey(); // 获取主人的 UUID
-                Player s = Bukkit.getPlayer(sUUID); // 获取主人对象
-
-                // 如果主人在线，则继续跟随行为
-                if (s != null && s.isOnline()) {
-                    // 可根据需要处理
-                }
-
-                // 如果该主人没有绑定其他仆从，移除主人
-                if (entry.getValue().isEmpty()) {
-                    leashMap.remove(sUUID);
-                }
-                break;
-            }
-        }
+        Helper.removeLeash(playerUUID);
     }
 
     // 监听实体受到伤害的事件
@@ -146,7 +140,7 @@ public class task implements Listener {
             Player player = (Player) event.getEntity(); // 获取玩家对象
             UUID playerUUID = player.getUniqueId(); // 获取玩家的 UUID
 
-            // 检查是否有任何主人绑定了这个玩家
+            // 检查是否有任何主玩家绑定了这个玩家
             if (leashMap.values().stream().anyMatch(list -> list.contains(playerUUID))) {
                 // 如果伤害来源是摔落（Fall Damage），则取消伤害
                 if (event.getCause() == EntityDamageEvent.DamageCause.FALL) {

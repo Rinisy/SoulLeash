@@ -1,0 +1,69 @@
+# SoulLeash language file: English
+# Color codes use the & symbol (e.g. &d pink, &a green), supports &0-&9 &a-&f &k-&o &r.
+# %xxx% are placeholders, keep them as they are.
+# Run /leashplayers reload after editing, no server restart needed.
+
+prefix: '&d[SoulLeash] '
+
+command:
+  reloaded: '%prefix%&aConfiguration and language files reloaded!'
+
+leash:
+  # %player% = name of the leashed player
+  bound: '&dYou leashed &b%player% &d- she is yours now!'
+  released: '&cYou abandoned &b%player%&c, now she can only wander'
+  # Action bar hint when the pet is stuck
+  stuck: '&eYour pet &d%player% &eseems to be stuck, meow!'
+  # Player has no leashplayers.use permission
+  no-permission: '&cYou do not have permission to use a lead.'
+  # Trying to leash yourself
+  self: '&cYou cannot leash yourself.'
+  # %player% = target name (target lacks the leashable permission)
+  not-leashable: '&c%player% does not want to be leashed...'
+
+fence:
+  bound: '&dYour pet will stay right here =v='
+  released: '&dLet''s keep playing with your pet =v='
+  # No pet available to tie to the fence
+  no-target: '&eYou have no pet to tie to this fence.'
+  # Failed to create the leash knot
+  no-hitch: '&eCould not attach the rope to the fence, only the pull effect is active.'
+  # %player% = pet name (restored automatically after rejoining)
+  restored: '&d%player% is still waiting on the fence where you left her =v='
+  # The fence block is gone (blown up or removed another way)
+  gone: '&eThe fence disappeared, your pet is free again =v='
+
+bone:
+  muted: '&eMmmph... cannot speak anymore qwq'
+  unmuted: '&aYou can speak properly again owo'
+  # Chat turns into this syllable while the cursed bone is worn
+  censor-syllable: Meow
+
+summon:
+  # %seconds% = remaining cooldown in seconds
+  cooldown: '&cOn cooldown, stop thinking about teleporting and care about your little
+    one ( %seconds%s left! )'
+  success: '&aYou summoned your pet to your side =v=!'
+
+console:
+  enabled: 'LeashPlayers enabled, language: %language%'
+  disabled: LeashPlayers disabled!
+  language-missing: Language file %language%.yml not found, falling back to %fallback%
+  data-not-initialized: 'Data file is not initialized: %file%'
+  invalid-uuid: 'Invalid UUID in leash data: %key%'
+  # %count% = number of restored fence binds
+  fence-loaded: Loaded %count% fence bind(s) from data file
+  # %world% = world that is not loaded yet
+  fence-world-missing: Fence bind references world %world% which is not loaded yet,
+    will retry on join
+  # Failed to spawn the leash knot
+  fence-hitch-failed: Could not spawn a leash knot in %world%, the fence bind keeps
+    the pull effect only
+  # Server rejects the leash knot as a holder, an invisible anchor bat is used instead (same visuals)
+  fence-anchor-fallback: The server rejects leash knots as leash holders, switched
+    to an invisible anchor bat - visuals stay the same
+  # %holder% = holder entity type, %player% = leashed player
+  leash-attach-failed: 'Failed to attach a leash to %player% (holder: %holder%), the
+    fence bind keeps the pull effect only'
+  # %error% = exception message
+  leash-bat-failed: 'Could not spawn the leash bat: %error%'

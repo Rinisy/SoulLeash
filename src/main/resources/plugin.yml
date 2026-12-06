@@ -1,7 +1,7 @@
 name: SouiLeash
-version: '3.1'
+version: '26.3'
 main: nc.SoulLeash
-api-version: '1.21'
+api-version: '26.3'
 authors: [ WMGameLive ]
 description: Allow to use lead on players!
 commands:
@@ -10,17 +10,25 @@ commands:
     usage: /<command> reload
     permission: leashplayers.admin
   oi:
-    description: 看向主人
+    description: 看向主玩家
     usage: /oi
     permission: leashplayers.use
 permissions:
   leashplayers.admin:
-    description: admin permission.
+    description: 管理员权限，可执行 /leashplayers reload。
     default: op
   leashplayers.use:
-    description: allow leash other player.
+    description: 可以使用拴绳拴住其他玩家。
     default: op
   leashplayers.leashable:
-    description: allow to be leashed.
-    default: not op
-
+    description: 可被拴权限，拥有后才能被别人用拴绳拴住。
+    default: true
+  # leashplayers.leashable 的别名，方便在权限组里按中文语义授予
+  leashplayers.be-leashed:
+    description: 可被拴（leashplayers.leashable 的别名）。
+    default: false
+    children:
+      leashplayers.leashable: true
+  leashplayers.bypass.leashable:
+    description: 可以拴住任何人，无视对方的可被拴权限。
+    default: op

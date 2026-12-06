@@ -17,10 +17,6 @@ public final class SoulLeash extends JavaPlugin {
     private File leashDataFile;
     public static FileConfiguration leashDataConfig;
     private static Fence fence;
-    public static final Map<UUID, List<UUID>> fenceLeashMap = new HashMap<>();
-    private static File fenceLeashFile;
-    public static FileConfiguration fenceLeashDataConfig;
-    public static Map<UUID, List<String>> fenceData = new HashMap<>();
 
 
     @Override
@@ -30,15 +26,18 @@ public final class SoulLeash extends JavaPlugin {
         }
         instance = this;  // 插件实例化
         saveDefaultConfig(); // 保存默认配置
+        Lang.init(this); // 加载 config.yml 与语言文件
+        Helper.setLeashAttachY(getConfig().getDouble("leash.attach-height", Helper.DEFAULT_ATTACH_Y)); // 绳子挂点高度
 
         // 初始化所有必要的数据
         initializeLeashData();  // 初始化配置文件
-        initializeFenceLeashData();
-        initializeManagers();
-
+        initializeManagers();   // 注册栅栏事件
 
         // 加载数据
-        loadLeashData();  // 现在加载数据
+        loadLeashData();        // 主从绑定
+        if (fence != null) {
+            fence.loadFenceData();  // 栅栏绑定（玩家进服时再落地）
+        }
 
         // 注册事件
         registerEvents();
@@ -62,17 +61,15 @@ public final class SoulLeash extends JavaPlugin {
 
 
 
-        getLogger().info("LeashPlayers 插件已成功加载！");
+        Lang.logInfo(getLogger(), "console.enabled", "language", Lang.getLanguage());
     }
 
 
     @Override
     public void onDisable() {
-        if (fence != null) {
-            fence.saveFenceLeashData();
-        }
+        Fence.saveAll();  // 栅栏绑定整体重写，顺便清掉过期条目
         saveLeashData();
-        getLogger().info("LeashPlayers 插件已关闭！");
+        Lang.logInfo(getLogger(), "console.disabled");
 
     }
 
@@ -89,24 +86,10 @@ public final class SoulLeash extends JavaPlugin {
         leashDataConfig = YamlConfiguration.loadConfiguration(leashDataFile);
     }
 
-    // 初始化 fence 数据文件
-    private void initializeFenceLeashData() {
-        fenceLeashFile = new File(getDataFolder(), "fence_leash_data.yml");
-        if (!fenceLeashFile.exists()) {
-            try {
-                fenceLeashFile.createNewFile();
-            } catch (IOException e) {
-                e.printStackTrace();
-            }
-        }
-        fenceLeashDataConfig = YamlConfiguration.loadConfiguration(fenceLeashFile);
-    }
-
     // 初始化管理器
     private void initializeManagers() {
         if (fence == null) {
-            fence = new Fence(this);  // 传递插件实例
-            fence.loadFenceLeashData();
+            fence = new Fence(this);  // 传递插件实例，构造函数里注册事件
         }
     }
 
@@ -122,26 +105,35 @@ public final class SoulLeash extends JavaPlugin {
     // 加载绑定数据
     public void loadLeashData() {
         if (leashDataConfig == null) {
-            getLogger().warning("leashDataConfig is not initialized!");
+            Lang.logWarn(getLogger(), "console.data-not-initialized", "file", "leash_data.yml");
             return;
         }
         leashMap.clear();
-        leashDataConfig.getKeys(false).forEach(key -> {
+        for (String key : leashDataConfig.getKeys(false)) {
+            UUID sUUID;
             try {
-                UUID sUUID = UUID.fromString(key);
+                sUUID = UUID.fromString(key);
+            } catch (IllegalArgumentException e) {
+                // fence_bounds 之类的配置段不是主从绑定，静默跳过
+                if (!leashDataConfig.isConfigurationSection(key)) {
+                    Lang.logWarn(getLogger(), "console.invalid-uuid", "key", key);
+                }
+                continue;
+            }
+            try {
                 List<UUID> boundUUIDs = leashDataConfig.getStringList(key).stream()
                         .map(UUID::fromString)
                         .collect(Collectors.toList());
                 leashMap.put(sUUID, boundUUIDs);
             } catch (IllegalArgumentException e) {
-                getLogger().warning("Invalid UUID format in leash data: " + key);  // 打印无效的 UUID 键
+                Lang.logWarn(getLogger(), "console.invalid-uuid", "key", key);
             }
-        });
+        }
     }
 
     public void saveLeashData() {
         if (leashDataConfig == null) {
-            getLogger().warning("leashDataConfig is not initialized!");
+            Lang.logWarn(getLogger(), "console.data-not-initialized", "file", "leash_data.yml");
             return;
         }
         leashMap.forEach((uuid, mUUIDs) -> {
@@ -152,6 +144,15 @@ public final class SoulLeash extends JavaPlugin {
         } catch (IOException e) {
             e.printStackTrace();
         }
+    }
+
+    /**
+     * 重新加载 config.yml 与语言文件，由 /leashplayers reload 调用。
+     */
+    public void reloadPluginConfig() {
+        reloadConfig();
+        Lang.reload();
+        Helper.setLeashAttachY(getConfig().getDouble("leash.attach-height", Helper.DEFAULT_ATTACH_Y));
     }
 
     // 获取插件实例

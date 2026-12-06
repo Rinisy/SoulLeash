@@ -19,9 +19,6 @@ import java.util.stream.Collectors;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 
-import net.md_5.bungee.api.ChatMessageType;
-import net.md_5.bungee.api.chat.TextComponent;
-
 
 public class Listeners implements Listener {
 
@@ -69,7 +66,7 @@ public class Listeners implements Listener {
             saveLeashData();
 
             startLeashTask(s, m);
-            s.sendMessage(ChatColor.GREEN + "你拴住了 " + ChatColor.AQUA + m.getName() + ChatColor.GREEN + "，现在她是你的了！");
+            Lang.send(s, "leash.bound", "player", m.getName());
 
         }
 
@@ -86,7 +83,7 @@ public class Listeners implements Listener {
                 saveLeashData();
 
                 clearLeashTask(mUUID);
-                s.sendMessage(ChatColor.RED + "你抛弃了 " + ChatColor.AQUA + m.getName() + ChatColor.RED + "，她现在只能流浪了");
+                Lang.send(s, "leash.released", "player", m.getName());
             }
         }
     }
@@ -188,8 +185,7 @@ public class Listeners implements Listener {
                             } else if (System.currentTimeMillis() - stuckStartTime[0] > 3000) {
                                 // 超过 3 秒，发送提示信息
                                 String petName = m.getName();
-                                s.spigot().sendMessage(ChatMessageType.ACTION_BAR,
-                                        new TextComponent("§e你的小宠物 §d" + petName + " §e似乎被卡住了喵！"));
+                                Lang.actionBar(s, "leash.stuck", "player", petName);
                                 stuckStartTime[0] = 0; // 重置计时器
                             }
                         } else {
@@ -203,7 +199,7 @@ public class Listeners implements Listener {
                 Vector pull = null;
                 if (distance > 48) {
                     m.teleport(sLoc);
-                } else if (distance > 7 && m.isOnGround()) {
+                } else if (distance > 7 && ((org.bukkit.entity.Entity) m).isOnGround()) {
                     m.setVelocity(m.getVelocity().setY(0.3));
                     pull = sLoc.toVector().subtract(mLoc.toVector()).normalize().multiply(0.3);
                 } else if (distance > 6) {

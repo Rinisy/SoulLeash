@@ -24,19 +24,19 @@ public class Lookat implements Listener{
         // 只处理主手的点击事件（防止副手触发两次）
         if (event.getHand() != EquipmentSlot.HAND) return;
 
-        // 获取当前交互的玩家（作为“主人”）
+        // 获取当前交互的玩家（作为“主玩家”）
         Player master = event.getPlayer();
 
         // 若玩家手中没有物品或不是不死图腾则退出
         if (event.getItem() == null || event.getItem().getType() != Material.TOTEM_OF_UNDYING) return;
 
-        // 调用绑定仆从注视主人的逻辑（通用方法）
+        // 调用绑定仆从注视主玩家的逻辑（通用方法）
         performSoulLeashLook(master);
     }
 
-    // 让所有被绑定的玩家看向主人
+    // 让所有被绑定的玩家看向主玩家
     public static void performSoulLeashLook(Player master) {
-        // 获取主人的 UUID
+        // 获取主玩家的 UUID
         UUID masterUUID = master.getUniqueId();
 
         // 如果该玩家没有绑定任何人，则直接返回
@@ -46,17 +46,24 @@ public class Lookat implements Listener{
         List<UUID> followers = SoulLeash.leashMap.get(masterUUID);
         if (followers == null || followers.isEmpty()) return;
 
-        // 获取主人的当前位置
-        Location masterLocation = master.getLocation();
+        // 目标是主玩家的「头」，不是脚：
+        // lookAt(Location, LookAnchor) 的锚点是「自己」用眼睛还是脚来算方向，
+        // 目标点如果直接传 master.getLocation()（= 脚底），近处会变成低头看脚。
+        Location masterEyes = master.getEyeLocation();
 
         // 遍历所有跟随者
         for (UUID followerUUID : followers) {
             // 根据 UUID 获取在线玩家对象
             Player follower = Bukkit.getPlayer(followerUUID);
-            // 如果跟随者在线，则强制其朝向主人位置看（从眼睛方向）
-            if (follower != null && follower.isOnline()) {
-                follower.lookAt(masterLocation, LookAnchor.EYES);
+            if (follower == null || !follower.isOnline()) {
+                continue;
             }
+            // 跨世界时 getEyeLocation 的方向没有意义，跳过
+            if (!follower.getWorld().equals(masterEyes.getWorld())) {
+                continue;
+            }
+            // 自己用眼睛、看向主玩家的眼睛 → 平视对方的脸
+            follower.lookAt(masterEyes, LookAnchor.EYES);
         }
     }
 }

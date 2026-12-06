@@ -1,0 +1,64 @@
+# SoulLeash 语言文件：简体中文
+# 颜色代码使用 & 符号（如 &d 粉色、&a 绿色），支持 &0-&9 &a-&f &k-&o &r。
+# %xxx% 是占位符，请保留原样，不要删除。
+# 修改后执行 /leashplayers reload 即可生效，无需重启服务器。
+
+prefix: '&d[SoulLeash] '
+
+command:
+  reloaded: '%prefix%&a配置与语言文件已重新加载！'
+
+leash:
+  # %player% = 被拴住的玩家名
+  bound: '&d你拴住了 &b%player%'
+  released: '&c你抛弃了 &b%player%'
+  # 动作栏提示：卡住时显示
+  stuck: '&d%player% &e似乎被卡住了'
+  # 没有 leashplayers.use 权限时
+  no-permission: '&c你没有使用拴绳的权限。'
+  # 想拴住自己的时候
+  self: '&c不能拴住自己。'
+  # %player% = 目标玩家名（对方没有「可被拴」权限）
+  not-leashable: '&c%player% 不让你拴住他。'
+
+fence:
+  bound: '&d已固定在栅栏上'
+  released: '&d已松绑栅栏'
+  # 手头没有可拴在栅栏上的玩家
+  no-target: '&e你身边没有可以拴在栅栏上的玩家。'
+  # 拴绳结生成失败
+  no-hitch: '&e栅栏上没能挂上绳子，只保留了牵引效果。'
+  # %player% = 被栓玩家名（重新进服后自动恢复）
+  restored: '&d%player% 在你上次放她的栅栏上'
+  # 栅栏方块已经不见了（被炸掉/被别的方式移除）
+  gone: '&e栅栏已经不见了，&b%player% &e被释放'
+
+bone:
+  muted: '&b%player% &e不能说话了'
+  unmuted: '&b%player% &a可以说话了'
+  # 被诅咒的骨头会让聊天内容变成这个字
+  censor-syllable: ┅
+
+summon:
+  # %seconds% = 剩余冷却秒数
+  cooldown: '&c冷却中（还需 %seconds% 秒）'
+  success: '&a已将 &b%player &a传送至你'
+
+console:
+  enabled: LeashPlayers 插件已成功加载，当前语言：%language%
+  disabled: LeashPlayers 插件已关闭！
+  language-missing: 未找到语言文件 %language%.yml，已回退到 %fallback%
+  data-not-initialized: 数据文件尚未初始化：%file%
+  invalid-uuid: 拴绳数据中存在无效的 UUID：%key%
+  # %count% = 恢复的栅栏绑定数量
+  fence-loaded: 已读取 %count% 条栅栏绑定数据
+  # %world% = 尚未加载的世界名
+  fence-world-missing: 栅栏绑定数据引用了尚未加载的世界 %world%，等玩家进服时再处理
+  # 栅栏拴绳结生成失败
+  fence-hitch-failed: 无法在 %world% 生成拴绳结，栅栏绑定只保留牵引效果
+  # 服务端不接受把绳子挂到拴绳结上，改用隐形锚点蝙蝠（视觉一致）
+  fence-anchor-fallback: 服务端不接受拴绳结挂点，已改用隐形锚点蝙蝠，绳子的观感不变
+  # %holder% = 挂点实体类型，%player% = 被拴住的玩家
+  leash-attach-failed: 给 %player% 挂拴绳失败（挂点：%holder%），栅栏绑定只保留牵引效果
+  # %error% = 异常信息
+  leash-bat-failed: 生成拴绳蝙蝠失败：%error%

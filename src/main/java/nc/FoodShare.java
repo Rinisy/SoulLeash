@@ -94,11 +94,11 @@ public class FoodShare implements Listener {
         // 查找谁绑定了谁（双向判断）
         for (Map.Entry<UUID, java.util.List<UUID>> entry : leashMap.entrySet()) {
             if (entry.getKey().equals(uuid)) {
-                // 我是主人，返回第一个绑定者
+                // 我是主玩家，返回第一个绑定者
                 return entry.getValue().isEmpty() ? null : entry.getValue().get(0);
             }
             if (entry.getValue().contains(uuid)) {
-                // 我是绑定者，返回主人
+                // 我是绑定者，返回主玩家
                 return entry.getKey();
             }
         }
