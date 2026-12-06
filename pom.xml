@@ -16,7 +16,7 @@
         <java.version>25</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <paper.api.version>26.3.build.+</paper.api.version>
+        <paper.api.version>26.3.build.258-stable</paper.api.version>
     </properties>
 
     <build>
